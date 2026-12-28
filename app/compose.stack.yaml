@@ -1,0 +1,150 @@
+name: nusaclear-stack
+
+x-common-env: &common-env
+  APP_ENV: "${APP_ENV:-production}"
+  APP_HOST: "0.0.0.0"
+  APP_KEY: "${APP_KEY:?Set APP_KEY (generate with: cd app && go run . key:generate)}"
+  RAIL_TOKEN: "${RAIL_TOKEN:?Set RAIL_TOKEN (at least 16 characters)}"
+  RAIL_URL: "http://rail-api:8162"
+  BIMA_URL: "http://bima-api:8163"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
+
+x-ada-env: &ada-env
+  <<: *common-env
+  BANKING_ROLE: ada
+  APP_URL: "http://127.0.0.1:${ADA_PORT:-8161}"
+  DATABASE_URL: "postgres://ada:ada_dev@postgres:5432/ada?sslmode=disable"
+  OTEL_SERVICE_NAME: nusaclear-ada
+
+x-rail-env: &rail-env
+  <<: *common-env
+  BANKING_ROLE: rail
+  APP_URL: "http://rail-api:8162"
+  DATABASE_URL: "postgres://rail:rail_dev@postgres:5432/rail?sslmode=disable"
+  OTEL_SERVICE_NAME: nusaclear-rail
+
+x-bima-env: &bima-env
+  <<: *common-env
+  BANKING_ROLE: bima
+  APP_URL: "http://bima-api:8163"
+  DATABASE_URL: "postgres://bima:bima_dev@postgres:5432/bima?sslmode=disable"
+  OTEL_SERVICE_NAME: nusaclear-bima
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres_dev}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-owners.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ada-init:
+    image: localhost/nusaclear:local
+    build: .
+    command: ["banking:setup"]
+    environment: *ada-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  rail-init:
+    image: localhost/nusaclear:local
+    command: ["banking:setup"]
+    environment: *rail-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  bima-init:
+    image: localhost/nusaclear:local
+    command: ["banking:setup"]
+    environment: *bima-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  bima-api:
+    image: localhost/nusaclear:local
+    command: ["serve", "--host", "0.0.0.0", "--port", "8163"]
+    environment: *bima-env
+    depends_on:
+      bima-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  rail-api:
+    image: localhost/nusaclear:local
+    command: ["serve", "--host", "0.0.0.0", "--port", "8162"]
+    environment:
+      <<: *rail-env
+      DROP_RAIL_RESPONSE: "${DROP_RAIL_RESPONSE:-false}"
+    depends_on:
+      rail-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  rail-worker:
+    image: localhost/nusaclear:local
+    command: ["queue:work", "--concurrency", "4", "--sleep", "1"]
+    environment: *rail-env
+    depends_on:
+      rail-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  rail-scheduler:
+    image: localhost/nusaclear:local
+    command: ["schedule:work"]
+    environment: *rail-env
+    depends_on:
+      rail-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  ada-api:
+    image: localhost/nusaclear:local
+    command: ["serve", "--host", "0.0.0.0", "--port", "8161"]
+    environment: *ada-env
+    ports:
+      - "127.0.0.1:${ADA_PORT:-8161}:8161"
+    depends_on:
+      ada-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  ada-worker:
+    image: localhost/nusaclear:local
+    command: ["queue:work", "--concurrency", "4", "--sleep", "1"]
+    environment: *ada-env
+    depends_on:
+      ada-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  ada-scheduler:
+    image: localhost/nusaclear:local
+    command: ["schedule:work"]
+    environment: *ada-env
+    depends_on:
+      ada-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

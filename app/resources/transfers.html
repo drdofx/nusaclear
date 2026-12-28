@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ada Bank — Interbank transfers</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#182923;background:#f2f5f3}*{box-sizing:border-box}
+body{margin:0}header{background:#15392f;color:white;padding:1rem max(1rem,calc((100% - 68rem)/2))}
+main{max-width:68rem;margin:auto;padding:2rem 1rem}h1{font-size:clamp(1.8rem,5vw,2.8rem);margin:0 0 .5rem}
+h2{margin-top:0}.grid{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.25fr);gap:1.2rem;margin-top:1.5rem}
+section{background:#fff;border:1px solid #cfddd6;border-radius:14px;padding:1.35rem;min-width:0}
+label{display:block;font-weight:600;margin-top:1rem}input,select,button{font:inherit;border-radius:8px;padding:.65rem;margin-top:.35rem}
+input,select{width:100%;background:#fff;border:1px solid #80988c}button{border:0;background:#176047;color:white;cursor:pointer;font-weight:650}
+p{line-height:1.5}.hint{color:#40584e}table{border-collapse:collapse;width:100%;font-size:.9rem;margin-top:1rem}
+th,td{padding:.55rem .25rem;text-align:left;border-bottom:1px solid #d9e4de;overflow-wrap:anywhere}
+#summary,#notice{overflow-wrap:anywhere;min-height:1.4rem}button:disabled{opacity:.6}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #457dd5;outline-offset:2px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><strong>Ada Bank</strong> · Local simulator</header>
+<main>
+<h1>Interbank transfers</h1>
+<p class="hint">Send synthetic rupiah to Bima Bank and inspect each bank’s records.</p>
+<div class="grid">
+<section>
+<h2>Send money</h2>
+<form id="transfer">
+<label for="sender">From Ada Bank</label>
+<select id="sender" name="sender"><option value="rani">Rani</option><option value="sari">Sari</option></select>
+<label for="beneficiary">To Bima Bank</label>
+<select id="beneficiary" name="beneficiary"><option value="dimas">Dimas</option><option value="tono">Tono</option></select>
+<label for="amount">Amount in IDR</label>
+<input id="amount" name="amount" type="number" min="1" max="300000" value="100000" required>
+<button type="submit">Submit transfer</button>
+</form>
+<p id="notice" role="status"></p>
+</section>
+<section>
+<h2>Operator trace</h2>
+<form id="lookup">
+<label for="id">Transfer reference</label>
+<input id="id" name="id" pattern="[a-zA-Z0-9_\-]{1,64}" required>
+<button type="submit">Look up transfer</button>
+</form>
+<p id="summary" role="status"></p>
+<table id="trace" hidden>
+<thead><tr><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Journal</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+</div>
+</main>
+<script>
+const transfer = document.querySelector('#transfer');
+const lookup = document.querySelector('#lookup');
+const id = document.querySelector('#id');
+const summary = document.querySelector('#summary');
+const notice = document.querySelector('#notice');
+const table = document.querySelector('#trace');
+let draft = null;
+let generation = 0;
+
+async function inspect(reference) {
+  const current = ++generation;
+  table.hidden = true;
+  summary.textContent = 'Loading transfer…';
+  try {
+    const response = await fetch('/operations/transfers/' + encodeURIComponent(reference));
+    if (!response.ok) throw new Error(response.status === 404 ? 'Transfer not found.' : 'Trace unavailable.');
+    const trace = await response.json();
+    if (current !== generation) return;
+    const item = trace.transfer;
+    summary.textContent = 'Rp ' + item.amount_rp.toLocaleString('id-ID') +
+      (item.settlement_reference ? ' · ' + item.settlement_reference : '') +
+      (item.rejection_reason ? ' · ' + item.rejection_reason.replaceAll('_', ' ') : '');
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    for (const [owner, row] of [['Ada', trace.ada], ['Rail', trace.rail], ['Bima', trace.bima]]) {
+      const record = body.insertRow();
+      for (const value of [owner, row.status, row.attempts ?? '—', row.journal_reference ?? '—']) {
+        record.insertCell().textContent = value;
+      }
+    }
+    table.hidden = false;
+  } catch (error) {
+    if (current === generation) summary.textContent = error.message;
+  }
+}
+
+lookup.addEventListener('submit', event => {
+  event.preventDefault();
+  inspect(id.value);
+});
+
+transfer.addEventListener('submit', async event => {
+  event.preventDefault();
+  const fields = new FormData(transfer);
+  const input = {sender: fields.get('sender'), beneficiary: fields.get('beneficiary'), amount_rp: Number(fields.get('amount'))};
+  const payload = JSON.stringify(input);
+  if (draft && draft.payload !== payload) {
+    notice.textContent = 'A previous submission may still be pending. Look up its reference or retry with the same details.';
+    return;
+  }
+  draft ??= {id: crypto.randomUUID(), payload};
+  id.value = draft.id;
+  notice.textContent = 'Submitting…';
+  const button = transfer.querySelector('button');
+  button.disabled = true;
+  try {
+    const response = await fetch('/transfers', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'Idempotency-Key': draft.id},
+      body: JSON.stringify({...input, transfer_id: draft.id})
+    });
+    if (!response.ok) {
+      if ([400,409,422].includes(response.status)) {
+        draft = null;
+        const error = await response.json().catch(() => ({}));
+        notice.textContent = error.message || 'Transfer rejected at submission.';
+        return;
+      }
+      throw new Error('Unknown submission outcome');
+    }
+    draft = null;
+    notice.textContent = 'Submitted. Look up the reference again to refresh status.';
+    await inspect(id.value);
+  } catch {
+    notice.textContent = 'Result unknown. Retry with the same details or look up the reference.';
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Binaries & build outputs
+app/app
+app/nusaclear
+*.exe
+*.out
+dist/
+build/
+
+# Local databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node / Next.js (future web/)
+node_modules/
+.next/
+coverage/
+
+# Terraform / Ansible (future infra/)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.retry
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
