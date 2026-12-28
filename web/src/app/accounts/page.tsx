@@ -1,18 +1,31 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { Card } from "@/components/ui";
+import { createAccountSchema, type CreateAccountInput } from "@/lib/schemas";
 import { formatIDR, type AccountSummary } from "@/lib/types";
 
 export default function AccountsPage() {
   const queryClient = useQueryClient();
   const [bank, setBank] = useState<"ada" | "bima">("ada");
-  const [id, setID] = useState("");
-  const [openingBalance, setOpeningBalance] = useState("100000");
   const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateAccountInput>({
+    resolver: zodResolver(createAccountSchema),
+    defaultValues: {
+      id: "",
+      opening_balance_rp: 100000,
+    },
+  });
 
   const ada = useQuery({
     queryKey: ["accounts", "ada"],
@@ -31,31 +44,22 @@ export default function AccountsPage() {
     },
   });
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+  async function onSubmit(values: CreateAccountInput) {
     setNotice("");
-    try {
-      const res = await fetch(`/api/accounts?bank=${bank}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: id.trim(),
-          opening_balance_rp: Number(openingBalance),
-        }),
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setNotice(payload.message || `Failed to create account (HTTP ${res.status}).`);
-        return;
-      }
-      setNotice(`Created ${payload.id} at ${bank.toUpperCase()} with balanced GL opening entry.`);
-      setID("");
-      queryClient.invalidateQueries({ queryKey: ["accounts", bank] });
-      queryClient.invalidateQueries({ queryKey: ["eod", bank] });
-    } finally {
-      setSaving(false);
+    const res = await fetch(`/api/accounts?bank=${bank}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setNotice(payload.message || `Failed to create account (HTTP ${res.status}).`);
+      return;
     }
+    setNotice(`Created ${payload.id} at ${bank.toUpperCase()} with balanced GL opening entry.`);
+    reset({ id: "", opening_balance_rp: 100000 });
+    queryClient.invalidateQueries({ queryKey: ["accounts", bank] });
+    queryClient.invalidateQueries({ queryKey: ["eod", bank] });
   }
 
   return (
@@ -69,38 +73,40 @@ export default function AccountsPage() {
 
       <Card>
         <h2 className="text-base font-semibold text-white">Create Account</h2>
-        <form onSubmit={handleCreate} className="mt-4 grid gap-4 sm:grid-cols-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-4 grid gap-4 sm:grid-cols-4" noValidate>
           <select
             value={bank}
             onChange={(e) => setBank(e.target.value as "ada" | "bima")}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="h-10 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
           >
             <option value="ada">Ada Bank</option>
             <option value="bima">Bima Bank</option>
           </select>
-          <input
-            value={id}
-            onChange={(e) => setID(e.target.value)}
-            placeholder="account id (e.g. budi)"
-            pattern="[a-zA-Z0-9_\-]{1,64}"
-            required
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
-          />
-          <input
-            type="number"
-            min={0}
-            value={openingBalance}
-            onChange={(e) => setOpeningBalance(e.target.value)}
-            required
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-          />
+          <div>
+            <input
+              {...register("id")}
+              placeholder="account id (e.g. budi)"
+              className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
+            />
+            {errors.id && <p className="mt-1 text-xs text-rose-400">{errors.id.message}</p>}
+          </div>
+          <div>
+            <input
+              type="number"
+              {...register("opening_balance_rp", { valueAsNumber: true })}
+              className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            />
+            {errors.opening_balance_rp && (
+              <p className="mt-1 text-xs text-rose-400">{errors.opening_balance_rp.message}</p>
+            )}
+          </div>
           <button
             type="submit"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            disabled={isSubmitting}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
           >
             <UserPlus className="h-4 w-4" />
-            {saving ? "Creating…" : "Create"}
+            {isSubmitting ? "Creating…" : "Create"}
           </button>
         </form>
         {notice && <p className="mt-3 text-xs text-slate-300">{notice}</p>}

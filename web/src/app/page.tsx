@@ -121,7 +121,9 @@ export default function OverviewPage() {
 
       {(adaEOD.isError || bimaEOD.isError) && (
         <Card className="border-amber-500/40 bg-amber-950/20 text-sm text-amber-200">
-          Upstream bank APIs are unreachable. Start the NusaClear stack (<code className="text-amber-100">compose.stack.yaml</code>) and verify <code className="text-amber-100">ADA_API_URL</code> / <code className="text-amber-100">BIMA_API_URL</code>.
+          Upstream bank APIs are unreachable. Start the NusaClear stack (
+          <code className="text-amber-100">compose.stack.yaml</code>) and verify{" "}
+          <code className="text-amber-100">ADA_API_URL</code> / <code className="text-amber-100">BIMA_API_URL</code>.
         </Card>
       )}
 

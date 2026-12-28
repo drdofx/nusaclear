@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2, Clock, Search, Send, XCircle } from "lucide-react";
 import { Badge, Card, statusTone } from "@/components/ui";
+import { transferFormSchema, type TransferFormInput } from "@/lib/schemas";
 import { formatIDR, type AccountSummary, type TraceResponse } from "@/lib/types";
 
 export default function TransfersPage() {
@@ -24,12 +27,21 @@ export default function TransfersPage() {
     },
   });
 
-  const [sender, setSender] = useState("rani");
-  const [beneficiary, setBeneficiary] = useState("dimas");
-  const [amount, setAmount] = useState("100000");
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<TransferFormInput>({
+    resolver: zodResolver(transferFormSchema),
+    defaultValues: {
+      sender: "rani",
+      beneficiary: "dimas",
+      amount_rp: 100000,
+    },
+  });
+
   const [draft, setDraft] = useState<{ id: string; key: string } | null>(null);
   const [notice, setNotice] = useState<string>("");
-  const [submitting, setSubmitting] = useState(false);
 
   const [lookupInput, setLookupInput] = useState("");
   const [activeID, setActiveID] = useState("");
@@ -50,17 +62,14 @@ export default function TransfersPage() {
     },
   });
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const numeric = Number(amount);
-    const signature = JSON.stringify({ sender, beneficiary, amount_rp: numeric });
+  async function onSubmit(values: TransferFormInput) {
+    const signature = JSON.stringify(values);
     if (draft && draft.key !== signature) {
       setNotice("A previous submission may still be pending. Inspect its reference or retry the exact same payload.");
       return;
     }
     const current = draft ?? { id: crypto.randomUUID(), key: signature };
     setDraft(current);
-    setSubmitting(true);
     setNotice("Submitting transfer…");
     try {
       const res = await fetch("/api/transfers", {
@@ -71,9 +80,7 @@ export default function TransfersPage() {
         },
         body: JSON.stringify({
           transfer_id: current.id,
-          sender,
-          beneficiary,
-          amount_rp: numeric,
+          ...values,
         }),
       });
       if (!res.ok) {
@@ -91,8 +98,6 @@ export default function TransfersPage() {
       setNotice(`Accepted (${current.id}). Watching live trace…`);
     } catch {
       setNotice(`Result unknown for ${current.id}. Retry with identical details or look up its trace.`);
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -108,12 +113,14 @@ export default function TransfersPage() {
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <h2 className="text-base font-semibold text-white">Send Interbank Transfer</h2>
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4" noValidate>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Sender (Ada Bank)</label>
+              <label htmlFor="sender" className="mb-1 block text-xs font-medium text-slate-300">
+                Sender (Ada Bank)
+              </label>
               <select
-                value={sender}
-                onChange={(e) => setSender(e.target.value)}
+                id="sender"
+                {...register("sender")}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               >
                 {(adaAccounts.data?.accounts ?? [{ id: "rani" }, { id: "sari" }]).map((a) => (
@@ -122,12 +129,15 @@ export default function TransfersPage() {
                   </option>
                 ))}
               </select>
+              {errors.sender && <p className="mt-1 text-xs text-rose-400">{errors.sender.message}</p>}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Beneficiary (Bima Bank)</label>
+              <label htmlFor="beneficiary" className="mb-1 block text-xs font-medium text-slate-300">
+                Beneficiary (Bima Bank)
+              </label>
               <select
-                value={beneficiary}
-                onChange={(e) => setBeneficiary(e.target.value)}
+                id="beneficiary"
+                {...register("beneficiary")}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
               >
                 {(bimaAccounts.data?.accounts ?? [{ id: "dimas" }, { id: "tono" }]).map((a) => (
@@ -136,25 +146,27 @@ export default function TransfersPage() {
                   </option>
                 ))}
               </select>
+              {errors.beneficiary && <p className="mt-1 text-xs text-rose-400">{errors.beneficiary.message}</p>}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Amount (IDR)</label>
+              <label htmlFor="amount_rp" className="mb-1 block text-xs font-medium text-slate-300">
+                Amount (IDR)
+              </label>
               <input
+                id="amount_rp"
                 type="number"
-                min={1}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                {...register("amount_rp", { valueAsNumber: true })}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                required
               />
+              {errors.amount_rp && <p className="mt-1 text-xs text-rose-400">{errors.amount_rp.message}</p>}
             </div>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={isSubmitting}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {submitting ? "Submitting…" : "Submit Transfer"}
+              {isSubmitting ? "Submitting…" : "Submit Transfer"}
             </button>
             {notice && <p className="text-xs leading-relaxed text-slate-300">{notice}</p>}
           </form>
@@ -185,17 +197,13 @@ export default function TransfersPage() {
             </button>
           </form>
 
-          {traceQuery.isError && (
-            <p className="mt-4 text-sm text-rose-400">{(traceQuery.error as Error).message}</p>
-          )}
+          {traceQuery.isError && <p className="mt-4 text-sm text-rose-400">{(traceQuery.error as Error).message}</p>}
 
           {traceQuery.data && (
             <div className="mt-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-4">
                 <div>
-                  <div className="font-mono text-sm font-medium text-white">
-                    {traceQuery.data.transfer.transfer_id}
-                  </div>
+                  <div className="font-mono text-sm font-medium text-white">{traceQuery.data.transfer.transfer_id}</div>
                   <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
                     <span>{traceQuery.data.transfer.sender}</span>
                     <ArrowRight className="h-3 w-3" />
@@ -204,9 +212,7 @@ export default function TransfersPage() {
                     <span className="text-slate-200">{formatIDR(traceQuery.data.transfer.amount_rp)}</span>
                   </div>
                 </div>
-                <Badge tone={statusTone(traceQuery.data.transfer.status)}>
-                  {traceQuery.data.transfer.status}
-                </Badge>
+                <Badge tone={statusTone(traceQuery.data.transfer.status)}>{traceQuery.data.transfer.status}</Badge>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
@@ -215,14 +221,9 @@ export default function TransfersPage() {
                   { name: "Settlement Rail", data: traceQuery.data.rail },
                   { name: "Bima Bank", data: traceQuery.data.bima },
                 ].map((node) => (
-                  <div
-                    key={node.name}
-                    className="rounded-lg border border-slate-800 bg-slate-950/60 p-4"
-                  >
+                  <div key={node.name} className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                        {node.name}
-                      </span>
+                      <span className="text-xs font-medium uppercase tracking-wide text-slate-400">{node.name}</span>
                       <StatusIcon status={node.data.status} />
                     </div>
                     <div className="mt-2">
@@ -235,9 +236,7 @@ export default function TransfersPage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Journal</dt>
-                        <dd className="truncate font-mono text-slate-200">
-                          {node.data.journal_reference ?? "—"}
-                        </dd>
+                        <dd className="truncate font-mono text-slate-200">{node.data.journal_reference ?? "—"}</dd>
                       </div>
                     </dl>
                   </div>
@@ -246,15 +245,12 @@ export default function TransfersPage() {
               {traceQuery.data.transfer.settlement_reference && (
                 <div className="text-xs text-slate-400">
                   Settlement reference:{" "}
-                  <span className="font-mono text-emerald-300">
-                    {traceQuery.data.transfer.settlement_reference}
-                  </span>
+                  <span className="font-mono text-emerald-300">{traceQuery.data.transfer.settlement_reference}</span>
                 </div>
               )}
               {traceQuery.data.transfer.rejection_reason && (
                 <div className="text-xs text-rose-300">
-                  Rejection reason:{" "}
-                  <span className="font-mono">{traceQuery.data.transfer.rejection_reason}</span>
+                  Rejection reason: <span className="font-mono">{traceQuery.data.transfer.rejection_reason}</span>
                 </div>
               )}
             </div>

@@ -125,9 +125,7 @@ export default function ReconciliationPage() {
             <div className="grid gap-4 text-sm sm:grid-cols-3">
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                 <div className="text-xs text-slate-400">Opening Position</div>
-                <div className="mt-1 text-lg font-semibold text-white">
-                  {formatIDR(data.rail_position_opening_rp)}
-                </div>
+                <div className="mt-1 text-lg font-semibold text-white">{formatIDR(data.rail_position_opening_rp)}</div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                 <div className="text-xs text-slate-400">Net Movement</div>
