@@ -66,8 +66,9 @@ def verify(temp, cleanup):
                     "-p", "127.0.0.1::5432", "-v", f"{ROOT}/db/init.sql:/docker-entrypoint-initdb.d/01-owners.sql:ro",
                     "docker.io/library/postgres:17")
     cleanup.callback(run, "docker", "stop", container)
-    eventually(lambda: run("docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"))
-    db_port = run("docker", "port", container, "5432/tcp").split(":")[-1]
+    eventually(lambda: run("docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ada"))
+    eventually(lambda: run("docker", "exec", container, "psql", "-U", "postgres", "-d", "ada", "-Atc", "SELECT 1") == "1")
+    db_port = run("docker", "port", container, "5432/tcp").splitlines()[0].rsplit(":", 1)[-1]
     ports = {role: port() for role in ("ada", "rail", "bima")}
     assert len(set(ports.values())) == len(ports), "could not allocate distinct HTTP ports"
     urls = {role: f"http://127.0.0.1:{p}" for role, p in ports.items()}
@@ -176,7 +177,8 @@ def verify(temp, cleanup):
     stop_fault_worker, _ = start("ada", "queue:work", "paused", RAIL_URL=f"http://127.0.0.1:{proxy.server_port}")
     assert submit("lost-response", 100_000, "sari", "tono") == 202
     eventually(lambda: "simulated lost response" in rail_log.read_text())
-    eventually(lambda: sql("rail", "SELECT attempts FROM settlements WHERE transfer_id='lost-response'"))
+    # Wait until the rail worker has actually attempted and failed delivery while Bima is down.
+    eventually(lambda: int(sql("rail", "SELECT attempts FROM settlements WHERE transfer_id='lost-response'") or 0) >= 1)
     assert status("lost-response", "pending")
     assert sql("ada", "SELECT amount FROM holds WHERE transfer_id='lost-response'") == "100000"
     assert sql("bima", "SELECT count(*) FROM journals WHERE transfer_id='lost-response'") == "0"
