@@ -4,7 +4,7 @@
 Understand how a bank handles money from customer instruction through account posting, interbank settlement, reconciliation, and general ledger reporting. Use two fictional banks and synthetic IDR transactions. The main deliverable is a set of diagrams and small executable examples that answer who owns each balance and state.
 
 **Starting point**  
-Payment Lab already covers wallet posting, duplicate requests, asynchronous recovery, reconciliation and merchant payout. Apply those ideas to bank deposits and interbank transfers, where the sender, recipient and settlement operator maintain separate records. Keep this track separate from the Bill Payment starter.
+NusaClear is a standalone core banking and interbank transfer simulator covering double-entry posting, idempotent requests, asynchronous recovery, reconciliation, and end-of-day GL close across independent sender, recipient, and settlement rail databases.
 
 ## Design assumptions
 
@@ -79,7 +79,7 @@ Explain why an operational transfer status can disagree with one of the books. L
 
 Study one topic at a time after the transfer path is clear:
 
-- **Virtual accounts and collections.** Trace how an incoming transfer is attributed to an invoice and reconciled. Connect this to Payment Lab.
+- **Virtual accounts and collections.** Trace how an incoming transfer is attributed to an invoice and reconciled against merchant settlement.
 - **Card payments.** Map issuer, acquirer and network. Separate authorization and holds from clearing and settlement.
 - **Credit products.** Follow loan origination, drawdown, principal, accrued interest, and repayment through a loan subledger and GL.
 - **Control and operations.** Place limits, fraud screening, AML monitoring, exception queues, audit logs, and liquidity management at the points where their inputs and decisions are available.
@@ -104,5 +104,4 @@ Use **Phase 1 and the normal flow in Phase 2**. Produce an architecture map, sid
 ## References
 
 - Use Bank Indonesia's infrastructure materials to compare real-time retail payments, scheduled clearing, and large-value settlement with the fictional rail. [BI-FAST FAQ](https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/ritel/infrastruktur/Documents/FAQ_BI-FAST.pdf) · [Sistem BI-RTGS](https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/nilai-besar/rtgs/default.aspx)
-- Revisit the existing [Payment Lab flows](../../payment-lab-monorepo/docs/flows.md) when comparing merchant payout with interbank transfers.
 - Read an institutional example of USDC settlement between a payment network and participating banks. [Visa — USDC settlement](https://usa.visa.com/about-visa/newsroom/press-releases.releaseId.21951.html)
