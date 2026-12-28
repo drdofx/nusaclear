@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #090d11;
+  color: #e6edf3;
+  font-feature-settings: "tnum" on, "lnum" on;
+}

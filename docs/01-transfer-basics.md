@@ -33,6 +33,8 @@ sequenceDiagram
 
 **Ada's journal.** Debit Rani's deposit liability Rp100,000 and credit Dimas's deposit liability Rp100,000. From Ada's perspective, a deposit is money the bank owes the customer. The debit reduces what Ada owes Rani and the credit increases what it owes Dimas. Ada's total deposit liability across these accounts stays Rp300,000.
 
+**Failure case — insufficient funds.** If Rani tries to send Rp350,000 when her available balance is Rp300,000, Ada rejects the instruction during validation before posting. Both balances stay unchanged (Rani Rp300,000, Dimas Rp0) and **zero new journal entries** are written.
+
 ## B. Rp100,000 from Ada to Bima
 
 Assume the fictional rail settles each transfer immediately when it accepts it and has prefunded participant positions. The banks receive settlement confirmation and post independently. The diagram shows the sender posting first for illustration.

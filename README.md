@@ -111,13 +111,29 @@ python3 scripts/verify_phase3.py
 - **EOD reconciliation:** `GET /reconciliation/eod` or `go run . banking:reconcile [--json]` (exits non-zero on exceptions or unbalanced books).
 - **Load testing:** `k6 run load/transfer_load.js` against the running stack. See [Phase 4 docs](docs/04-reconciliation-and-eod.md).
 
+## Operations dashboard (`web/`)
+
+A Next.js App Router dashboard (`web/`) provides live overview metrics, transfer submission with dynamic accounts, operator trace timelines, EOD GL reconciliation & exception workbench, and account creation. All privileged API calls go through server-side BFF route handlers (`web/src/app/api/*`) so `OPERATOR_TOKEN` is never exposed to the browser.
+
+```sh
+# With the stack running:
+cd app
+docker compose -f compose.stack.yaml -f compose.dashboard.yaml up -d --build dashboard
+# Open http://127.0.0.1:3000
+
+# Or local dev server:
+cd web
+cp .env.example .env.local
+npm install && npm run dev
+```
+
 ## Roadmap
 
 - [x] **Phase 1–3:** Transfer model, Laravel Go refactor, PostgreSQL multi-process runtime, durable queues, recovery, and operator trace UI.
 - [x] **Repo & CI Foundation:** MIT license, distroless `Dockerfile`, full `compose.stack.yaml`, GitHub Actions CI.
 - [x] **Hardening & Phase 4:** Double-entry journal lines (`journal_entries` + `journal_lines`), GL control accounts, dynamic accounts, operator auth, reconciliation & EOD close, k6 load test script.
 - [x] **Observability:** `/metrics` Prometheus exposition + OTel domain spans, OTel Collector + Tempo + Prometheus (+ alerts) + Loki + auto-provisioned Grafana dashboard via `compose.observability.yaml`.
-- [ ] **Dashboard (`web/`):** Next.js + Tailwind + shadcn/ui operations console & trace timeline.
+- [x] **Dashboard (`web/`):** Next.js App Router + TypeScript + Tailwind + TanStack Query operations console, server-side BFF proxy, trace timeline, and reconciliation workbench.
 - [ ] **Platform / Infra (`infra/`):** Kubernetes (Helm/Kustomize), Terraform, Ansible.
 
 ## License

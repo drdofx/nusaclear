@@ -1,0 +1,14 @@
+services:
+  dashboard:
+    image: localhost/nusaclear-web:local
+    build: ../web
+    environment:
+      ADA_API_URL: "http://ada-api:8161"
+      BIMA_API_URL: "http://bima-api:8163"
+      OPERATOR_TOKEN: "${OPERATOR_TOKEN:-${RAIL_TOKEN}}"
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-3000}:3000"
+    depends_on:
+      - ada-api
+      - bima-api
+    restart: unless-stopped

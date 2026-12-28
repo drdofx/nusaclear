@@ -15,25 +15,29 @@ NusaClear is a standalone core banking and interbank transfer simulator covering
 
 ## Phase 1 — Read the bank's books
 
+[Transfer worksheet](01-transfer-basics.md)
+
 **Question**  
 What does a bank owe the customer, and how does a posting change that?
 
-- [ ] Map digital channels, payment hub, core deposit subledger, bank general ledger, and external payment infrastructure. Identify which record answers balance, status, and accounting questions.
-- [ ] Model a same-bank transfer of Rp100,000 with Rp300,000 in the sender's account. Show available and posted balances before and after. Record debit to the sender deposit liability and credit to the beneficiary deposit liability.
-- [ ] Produce a one-page journal worksheet and a failure case for insufficient funds.
+- [x] Map digital channels, payment hub, core deposit subledger, bank general ledger, and external payment infrastructure. Identify which record answers balance, status, and accounting questions.
+- [x] Model a same-bank transfer of Rp100,000 with Rp300,000 in the sender's account. Show available and posted balances before and after. Record debit to the sender deposit liability and credit to the beneficiary deposit liability.
+- [x] Produce a one-page journal worksheet and a failure case for insufficient funds.
 
 **Exit check**  
 Both customer balances and the journal agree, total deposit liability across the two customers stays constant, and insufficient funds produces zero new postings.
 
 ## Phase 2 — Map a transfer between banks
 
+[State model](02-transfer-state-model.md)
+
 **Question**  
 Who can say the transfer is final, and what can each bank know before that point?
 
-- [ ] Draw a sequence diagram for Rp100,000 from Ada Bank to Bima Bank. Include submission, local validation or funds reservation, rail acceptance, interbank settlement, beneficiary posting, and customer status.
-- [ ] Draw an ownership table for the transfer ID, rail reference, participant position, customer hold, and journal references. Mark which updates can be atomic and which cross a network boundary.
-- [ ] Add a timestamped accounting worksheet for a successful transfer after settlement. For the simplified model, Ada Bank debits sender deposit liability and credits its settlement asset. Bima Bank debits its settlement asset and credits beneficiary deposit liability. The rail reduces Ada's position and increases Bima's by the same amount. Label any earlier reservation or clearing entries separately if the chosen flow introduces them.
-- [ ] Write a second sequence where the rail settles but its response to Ada Bank is lost. Specify which state stays uncertain, how Ada queries the same reference, and why a new transfer ID would be unsafe.
+- [x] Draw a sequence diagram for Rp100,000 from Ada Bank to Bima Bank. Include submission, local validation or funds reservation, rail acceptance, interbank settlement, beneficiary posting, and customer status.
+- [x] Draw an ownership table for the transfer ID, rail reference, participant position, customer hold, and journal references. Mark which updates can be atomic and which cross a network boundary.
+- [x] Add a timestamped accounting worksheet for a successful transfer after settlement. For the simplified model, Ada Bank debits sender deposit liability and credits its settlement asset. Bima Bank debits its settlement asset and credits beneficiary deposit liability. The rail reduces Ada's position and increases Bima's by the same amount. Label any earlier reservation or clearing entries separately if the chosen flow introduces them.
+- [x] Write a second sequence where the rail settles but its response to Ada Bank is lost. Specify which state stays uncertain, how Ada queries the same reference, and why a new transfer ID would be unsafe.
 
 **Exit check**  
 Explain the difference between funds reserved, rail accepted, interbank settled, and beneficiary credited using one timeline. Both bank journals balance and the total rail position remains constant.
@@ -71,7 +75,7 @@ Explain why an operational transfer status can disagree with one of the books. L
 
 ## Operational verification
 
-- [ ] Run the containerized services and migrations from a clean checkout. Exercise HTTP and PostgreSQL integration tests in CI. Protect operator access before exposing a staging environment.
+- [x] Run the containerized services and migrations from a clean checkout. Exercise HTTP and PostgreSQL integration tests in CI. Protect operator access before exposing a staging environment.
 - [ ] Deploy the service stack to staging. Capture transfer and rail latency, pending age, processing lag, and recovery errors. Trace transactions by internal and rail references.
 - [ ] Run a reproducible concurrent load test with rail slowdown and worker restarts. Report throughput, latency percentiles, maximum backlog and time to recover. Query both banks and the rail after the run to check for missing or duplicate postings and residual holds.
 
