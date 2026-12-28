@@ -1,7 +1,9 @@
 package routes
 
 import (
+	"banking-architecture/handlers/accounts"
 	"banking-architecture/handlers/credits"
+	"banking-architecture/handlers/reconciliation"
 	"banking-architecture/handlers/settlements"
 	"banking-architecture/handlers/transfers"
 	"banking-architecture/middleware"
@@ -17,16 +19,27 @@ func API(role string) func(*routing.Router, *config.Config) {
 		case "ada":
 			route.Post("/transfers", transfers.Store)
 			route.Get("/transfers/{id}", transfers.Show)
-			route.Get("/operations/transfers/{id}", transfers.Trace)
+
+			ops := route.Middleware(web.MiddlewareFunc(middleware.RequireOperatorToken))
+			ops.Get("/operations/transfers/{id}", transfers.Trace)
+			ops.Get("/accounts", accounts.Index)
+			ops.Post("/accounts", accounts.Store)
+			ops.Get("/reconciliation/eod", reconciliation.EOD)
 		case "rail":
 			internal := route.Middleware(web.MiddlewareFunc(middleware.RequireRailToken))
 			internal.Post("/settlements", settlements.Store)
 			internal.Get("/settlements/{id}", settlements.Show)
 			internal.Get("/settlements/{id}/delivery", settlements.Delivery)
+			internal.Get("/reports/settlements", reconciliation.RailReport)
 		case "bima":
 			internal := route.Middleware(web.MiddlewareFunc(middleware.RequireRailToken))
 			internal.Post("/credits", credits.Store)
 			internal.Get("/credits/{id}", credits.Show)
+
+			ops := route.Middleware(web.MiddlewareFunc(middleware.RequireOperatorToken))
+			ops.Get("/accounts", accounts.Index)
+			ops.Post("/accounts", accounts.Store)
+			ops.Get("/reconciliation/eod", reconciliation.EOD)
 		}
 	}
 }

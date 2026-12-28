@@ -15,18 +15,37 @@ import (
 const RecoverCooldown = 1 * time.Minute
 
 type AdaEngine struct {
-	peers *PeerClient
+	peers     *PeerClient
+	maxAmount int64
 }
 
-func NewAdaEngine(peers *PeerClient) *AdaEngine {
-	return &AdaEngine{peers: peers}
+func NewAdaEngine(peers *PeerClient, maxAmount ...int64) *AdaEngine {
+	limit := DefaultMaxTransferAmount
+	if len(maxAmount) > 0 && maxAmount[0] > 0 {
+		limit = maxAmount[0]
+	}
+	return &AdaEngine{peers: peers, maxAmount: limit}
+}
+
+func (e *AdaEngine) MaxAmount() int64 { return e.maxAmount }
+
+func (e *AdaEngine) Accounts(ctx context.Context) ([]models.AccountSummary, error) {
+	return listAccounts(ctx, true)
+}
+
+func (e *AdaEngine) Reconcile(ctx context.Context) (models.EODReport, error) {
+	report, err := e.peers.SettlementReport(ctx)
+	if err != nil {
+		return models.EODReport{}, err
+	}
+	return ReconcileEOD(ctx, "ada", "Ada", true, report)
 }
 
 // Reserve atomically claims the transfer ID, verifies available balance on the
 // sender's account (no global cross-account lock), and creates the hold.
 func (e *AdaEngine) Reserve(ctx context.Context, input models.Instruction) (models.Transfer, bool, error) {
 	ApplyDefaults(&input)
-	if !ValidInstruction(input) {
+	if !ValidInstruction(input, e.maxAmount) {
 		return models.Transfer{}, false, ErrInvalidInput
 	}
 	now := date.Now(ctx).UTC()
@@ -133,7 +152,7 @@ func (e *AdaEngine) ProcessPending(ctx context.Context, id string) error {
 	if receipt.Reference == "" && receipt.Rejection == LiquidityRejection {
 		return e.ReleaseRejection(ctx, receipt)
 	}
-	if !ValidSettlement(receipt) {
+	if !ValidSettlement(receipt, e.maxAmount) {
 		return errors.New("invalid terminal rail outcome")
 	}
 	return e.PostDebit(ctx, receipt)
@@ -163,6 +182,20 @@ func (e *AdaEngine) PostDebit(ctx context.Context, settled models.Receipt) error
 			return err
 		}
 		if _, err := db.Table("accounts").WhereEq("id", settled.Sender).Decrement(txCtx, "balance", settled.Amount); err != nil {
+			return err
+		}
+		if err := postBalancedEntry(
+			txCtx,
+			"ada-"+settled.ID,
+			strPtr(settled.ID),
+			strPtr(settled.Reference),
+			models.EntryTypeTransfer,
+			fmt.Sprintf("Outbound transfer %s to %s", settled.ID, settled.Beneficiary),
+			[]journalLineSpec{
+				{GLAccount: models.GLCustomerDepositLiability, CustomerAccount: strPtr(settled.Sender), Side: models.SideDebit, Amount: settled.Amount},
+				{GLAccount: models.GLSettlementAsset, Side: models.SideCredit, Amount: settled.Amount},
+			},
+		); err != nil {
 			return err
 		}
 		if err := db.Table("journals").Insert(txCtx, db.Values{
@@ -256,7 +289,7 @@ func (e *AdaEngine) Trace(ctx context.Context, id string) (models.Trace, error) 
 		trace.Rail.Status = "not recorded"
 	case receipt.Rejection == LiquidityRejection:
 		trace.Rail.Status = models.StatusRejected
-	case ValidSettlement(receipt):
+	case ValidSettlement(receipt, e.maxAmount):
 		trace.Rail.Status = models.StatusSettled
 		trace.Transfer.RailReference = receipt.Reference
 		if attempts, err := e.peers.DeliveryAttempts(ctx, id); err == nil {
@@ -272,7 +305,7 @@ func (e *AdaEngine) Trace(ctx context.Context, id string) (models.Trace, error) 
 		trace.Bima.Status = "unavailable"
 	case !found:
 		trace.Bima.Status = "not recorded"
-	case ValidSettlement(credit):
+	case ValidSettlement(credit, e.maxAmount):
 		trace.Bima = models.OwnerTrace{Status: models.StatusCredited, Journal: credit.ID}
 	default:
 		trace.Bima.Status = "unavailable"

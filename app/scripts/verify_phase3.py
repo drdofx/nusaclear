@@ -209,7 +209,30 @@ def verify(temp, cleanup):
     assert sql("bima", "SELECT count(*) FROM journals") == "2"
     assert sql("rail", "SELECT count(*) FROM settlements") == "2"
     assert sql("rail", "SELECT balance FROM positions ORDER BY bank") == "50000\n400000"
-    print("PASS: normal, validation, duplicate submission, dropped rail response, Ada restart, beneficiary retry and replay, definitive rejection.")
+
+    # Verify Phase 4 EOD catches the out-of-band Rail position mutation on Ada.
+    code, raw = request(urls["ada"], "/reconciliation/eod")
+    assert code == 200
+    tampered = json.loads(raw)
+    assert tampered["trial_balance_ok"] is True
+    assert tampered["subledger_reconciled"] is True
+    assert tampered["settlement_reconciled"] is False
+    assert tampered["clean"] is False
+
+    # Restore Ada's rail position to match committed settlements and verify clean EOD close on both banks.
+    sql("rail", "UPDATE positions SET balance = 300000 WHERE bank='Ada'")
+    for role in ("ada", "bima"):
+        code, raw = request(urls[role], "/reconciliation/eod")
+        assert code == 200, f"{role} EOD returned HTTP {code}: {raw}"
+        eod = json.loads(raw)
+        assert eod["clean"] is True, f"{role} EOD not clean: {eod}"
+        assert eod["trial_balance_ok"] is True
+        assert eod["subledger_reconciled"] is True
+        assert eod["settlement_reconciled"] is True
+        assert eod["matched_count"] == 2
+        assert eod["exceptions"] == []
+
+    print("PASS: normal, validation, duplicate submission, dropped rail response, Ada restart, beneficiary retry and replay, definitive rejection, EOD GL reconciliation.")
 
 
 if __name__ == "__main__":

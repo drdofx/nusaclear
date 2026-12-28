@@ -74,11 +74,17 @@ func TestAdaValidationIdempotencyAndWorker(t *testing.T) {
 	app.Get("/").AssertStatus(200)
 	app.Get("/transfers/tx-001").AssertStatus(404)
 
-	// Invalid input returns structured 422 validation errors.
+	// Invalid ID format returns structured 422 validation errors.
 	app.WithHeader("Idempotency-Key", "tx-bad").
-		PostJSON("/transfers", map[string]any{"transfer_id": "bad id!", "amount_rp": 0, "sender": "unknown"}).
+		PostJSON("/transfers", map[string]any{"transfer_id": "bad id!", "amount_rp": 0, "sender": "bad sender!"}).
 		AssertStatus(422).
 		AssertInvalid("transfer_id", "amount_rp", "sender")
+
+	// Non-existent dynamic sender returns 409 and leaves no row.
+	app.WithHeader("Idempotency-Key", "tx-ghost").
+		PostJSON("/transfers", map[string]any{"transfer_id": "tx-ghost", "amount_rp": 1000, "sender": "ghost"}).
+		AssertStatus(409)
+	app.Get("/transfers/tx-ghost").AssertStatus(404)
 
 	// Mismatched Idempotency-Key returns 400.
 	app.WithHeader("Idempotency-Key", "other-key").
@@ -129,6 +135,15 @@ func TestAdaValidationIdempotencyAndWorker(t *testing.T) {
 	balance, err := db.Table("accounts").WhereEq("id", "rani").Value[int64](ctx, "balance")
 	if err != nil || balance != 200_000 {
 		t.Fatalf("rani balance = %d, err = %v", balance, err)
+	}
+	// Verify double-entry GL lines balance for the transfer.
+	debits, err := db.Table("journal_lines").WhereEq("entry_id", "ada-tx-001").WhereEq("side", "debit").Sum[int64](ctx, "amount")
+	if err != nil || debits != 100_000 {
+		t.Fatalf("ada-tx-001 debits = %d, err = %v", debits, err)
+	}
+	credits, err := db.Table("journal_lines").WhereEq("entry_id", "ada-tx-001").WhereEq("side", "credit").Sum[int64](ctx, "amount")
+	if err != nil || credits != 100_000 {
+		t.Fatalf("ada-tx-001 credits = %d, err = %v", credits, err)
 	}
 }
 

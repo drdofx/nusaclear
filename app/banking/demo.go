@@ -88,7 +88,7 @@ func openDemoSystem(ctx context.Context, dir string, init bool) (*demoSystem, fu
 		bimaDB: bimaDB,
 		railDB: railDB,
 		ada:    NewAdaEngine(nil),
-		bima:   NewBimaEngine(),
+		bima:   NewBimaEngine(nil),
 		rail:   NewRailEngine(nil),
 	}, cleanup, nil
 }

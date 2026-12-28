@@ -32,16 +32,16 @@ func (input *settlementInput) Rules() validation.Rules {
 			}
 			return nil
 		})),
-		rule.Field(&input.AmountRP, rule.Bail, rule.Required, rule.Min[int64](1), rule.Max[int64](banking.MaxTransferAmount)),
+		rule.Field(&input.AmountRP, rule.Bail, rule.Required, rule.Min[int64](1)),
 		rule.Field(&input.Sender, rule.Func(func(_ context.Context, field validation.Field) error {
-			if field.String() != "" && !banking.ValidSender(field.String()) {
-				return field.Fail("sender must be rani or sari")
+			if field.String() != "" && !banking.ValidID(field.String()) {
+				return field.Fail("sender must be 1-64 alphanumeric, underscore, or hyphen characters")
 			}
 			return nil
 		})),
 		rule.Field(&input.Beneficiary, rule.Func(func(_ context.Context, field validation.Field) error {
-			if field.String() != "" && !banking.ValidBeneficiary(field.String()) {
-				return field.Fail("beneficiary must be dimas or tono")
+			if field.String() != "" && !banking.ValidID(field.String()) {
+				return field.Fail("beneficiary must be 1-64 alphanumeric, underscore, or hyphen characters")
 			}
 			return nil
 		})),
@@ -71,12 +71,12 @@ func Store(r *web.Request) *web.Response {
 	case err != nil:
 		return web.Fail(err)
 	}
-	if created && banking.ValidSettlement(result) {
+	if created && banking.ValidSettlement(result, svc.MaxAmount) {
 		if _, err := queue.Dispatch(r, jobs.DeliverCredit{ID: result.ID}); err != nil {
 			return web.Fail(err)
 		}
 	}
-	if banking.ValidSettlement(result) && svc.DropResponse() {
+	if banking.ValidSettlement(result, svc.MaxAmount) && svc.DropResponse() {
 		// Laravel aborts the connection when a streamed response returns an error.
 		return web.Stream(func(io.Writer) error {
 			return errors.New("simulated lost response after settlement commit")

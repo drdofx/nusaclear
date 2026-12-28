@@ -10,18 +10,25 @@ import (
 )
 
 type RailEngine struct {
-	peers *PeerClient
+	peers     *PeerClient
+	maxAmount int64
 }
 
-func NewRailEngine(peers *PeerClient) *RailEngine {
-	return &RailEngine{peers: peers}
+func NewRailEngine(peers *PeerClient, maxAmount ...int64) *RailEngine {
+	limit := DefaultMaxTransferAmount
+	if len(maxAmount) > 0 && maxAmount[0] > 0 {
+		limit = maxAmount[0]
+	}
+	return &RailEngine{peers: peers, maxAmount: limit}
 }
+
+func (e *RailEngine) MaxAmount() int64 { return e.maxAmount }
 
 // Settle atomically checks/records settlement or liquidity rejection for a
 // transfer ID. It returns created=true only when a new settlement is committed.
 func (e *RailEngine) Settle(ctx context.Context, input models.Instruction) (models.Receipt, bool, error) {
 	ApplyDefaults(&input)
-	if !ValidInstruction(input) {
+	if !ValidInstruction(input, e.maxAmount) {
 		return models.Receipt{}, false, ErrInvalidInput
 	}
 	now := date.Now(ctx).UTC()
@@ -120,6 +127,52 @@ func (e *RailEngine) Lookup(ctx context.Context, id string) (models.Receipt, err
 		Beneficiary: rejected.Beneficiary,
 		Rejection:   rejected.Reason,
 	}, nil
+}
+
+// SettlementReport returns opening/movement/closing positions plus every settled transfer.
+func (e *RailEngine) SettlementReport(ctx context.Context) (models.RailSettlementReport, error) {
+	type posRow struct {
+		Bank    string `db:"bank"`
+		Balance int64  `db:"balance"`
+		Opening int64  `db:"opening_balance"`
+	}
+	positions, err := db.Table("positions").OrderBy("bank").Get[posRow](ctx)
+	if err != nil {
+		return models.RailSettlementReport{}, err
+	}
+	settlements, err := db.Table("settlements").OrderBy("transfer_id").Get[models.Settlement](ctx)
+	if err != nil {
+		return models.RailSettlementReport{}, err
+	}
+	totalSettled := int64(0)
+	receipts := make([]models.Receipt, 0, len(settlements))
+	for _, s := range settlements {
+		totalSettled += s.Amount
+		receipts = append(receipts, models.Receipt{
+			ID:          s.TransferID,
+			Reference:   s.Reference,
+			Amount:      s.Amount,
+			Sender:      s.Sender,
+			Beneficiary: s.Beneficiary,
+		})
+	}
+	summaries := make([]models.RailPositionSummary, 0, len(positions))
+	for _, p := range positions {
+		var inflow, outflow int64
+		if p.Bank == "Ada" {
+			outflow = totalSettled
+		} else if p.Bank == "Bima" {
+			inflow = totalSettled
+		}
+		summaries = append(summaries, models.RailPositionSummary{
+			Bank:    p.Bank,
+			Opening: p.Opening,
+			Inflow:  inflow,
+			Outflow: outflow,
+			Closing: p.Balance,
+		})
+	}
+	return models.RailSettlementReport{Positions: summaries, Settlements: receipts}, nil
 }
 
 // DeliverCredit notifies Bima once per settlement reference and records delivery acknowledgement.

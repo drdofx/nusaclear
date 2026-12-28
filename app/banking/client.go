@@ -100,6 +100,24 @@ func (c *PeerClient) DeliveryAttempts(ctx context.Context, id string) (int, erro
 	return payload.Attempts, nil
 }
 
+func (c *PeerClient) SettlementReport(ctx context.Context) (models.RailSettlementReport, error) {
+	if c.railURL == "" {
+		return models.RailSettlementReport{}, fmt.Errorf("RAIL_URL is required")
+	}
+	resp, err := c.authed().Get(ctx, c.railURL+"/reports/settlements")
+	if err != nil {
+		return models.RailSettlementReport{}, err
+	}
+	if resp.Status != http.StatusOK {
+		return models.RailSettlementReport{}, fmt.Errorf("rail report returned HTTP %d", resp.Status)
+	}
+	var report models.RailSettlementReport
+	if err := json.Unmarshal(resp.Body, &report); err != nil {
+		return models.RailSettlementReport{}, err
+	}
+	return report, nil
+}
+
 func (c *PeerClient) DeliverCredit(ctx context.Context, receipt models.Receipt) error {
 	if c.bimaURL == "" {
 		return fmt.Errorf("BIMA_URL is required")

@@ -5,6 +5,8 @@ x-common-env: &common-env
   APP_HOST: "0.0.0.0"
   APP_KEY: "${APP_KEY:?Set APP_KEY (generate with: cd app && go run . key:generate)}"
   RAIL_TOKEN: "${RAIL_TOKEN:?Set RAIL_TOKEN (at least 16 characters)}"
+  OPERATOR_TOKEN: "${OPERATOR_TOKEN:-${RAIL_TOKEN}}"
+  MAX_TRANSFER_AMOUNT_RP: "${MAX_TRANSFER_AMOUNT_RP:-10000000}"
   RAIL_URL: "http://rail-api:8162"
   BIMA_URL: "http://bima-api:8163"
   OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"

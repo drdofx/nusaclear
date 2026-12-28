@@ -10,6 +10,7 @@ import (
 var All = []laravel.Command{
 	Setup{},
 	Recover{},
+	&Reconcile{},
 	Demo{},
 }
 

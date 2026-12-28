@@ -57,12 +57,14 @@ One successful transfer produces one movement of participant funds and one posti
 
 ## Phase 4 — Reconcile and close the day
 
+[Implementation and verification](04-reconciliation-and-eod.md)
+
 **Question**  
 How does operations distinguish a timing gap from a posting error?
 
-- [ ] Compare bank instructions and journals against a rail report using the settlement reference. Include one match, one missing beneficiary posting, and one amount mismatch.
-- [ ] Produce an exception report showing both sides, the current owners, and the action each owner can take. A missing credit on an already settled transfer leads to posting recovery or review.
-- [ ] Roll up the deposit subledger into a simplified GL control account. Reconcile the bank settlement asset balance to its rail position using opening position, movement, and closing position.
+- [x] Compare bank instructions and journals against a rail report using the settlement reference. Include one match, one missing beneficiary posting, and one amount mismatch.
+- [x] Produce an exception report showing both sides, the current owners, and the action each owner can take. A missing credit on an already settled transfer leads to posting recovery or review.
+- [x] Roll up the deposit subledger into a simplified GL control account. Reconcile the bank settlement asset balance to its rail position using opening position, movement, and closing position.
 
 **Exit check**  
 Explain why an operational transfer status can disagree with one of the books. Locate seeded breaks and demonstrate a balanced end-of-day report for the clean scenario.

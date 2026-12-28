@@ -4,7 +4,7 @@
 
 An interbank transfer and core banking simulator built with **Go**, **Laravel Go** (`go.laravel.com`), and **PostgreSQL 17**. It models two independent banks (**Ada Bank**, **Bima Bank**) and a gross-settlement **rail** communicating over HTTP with isolated databases, durable database-backed queues, idempotency, and crash-safe recovery.
 
-[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md)
+[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md) · [Phase 4 reconciliation & EOD](docs/04-reconciliation-and-eod.md)
 
 ## Quick start — standalone SQLite demo
 
@@ -103,11 +103,19 @@ python3 scripts/verify_phase3.py
 
 [GitHub Actions CI](.github/workflows/ci.yml) runs formatting checks, `go vet`, `go test -race`, standalone SQLite demos, the disposable PostgreSQL 17 E2E suite, and the container image build on every push and pull request.
 
+## Reconciliation, dynamic accounts & load testing
+
+- **Double-entry GL:** `gl_accounts`, `journal_entries`, and immutable `journal_lines` enforce `SUM(debits) == SUM(credits)` inside every posting transaction.
+- **Dynamic accounts:** `GET /accounts` and `POST /accounts` (creates a balanced opening equity entry).
+- **Operator auth:** `/operations/*`, `/accounts`, and `/reconciliation/eod` require `OPERATOR_TOKEN` in production (or whenever configured).
+- **EOD reconciliation:** `GET /reconciliation/eod` or `go run . banking:reconcile [--json]` (exits non-zero on exceptions or unbalanced books).
+- **Load testing:** `k6 run load/transfer_load.js` against the running stack. See [Phase 4 docs](docs/04-reconciliation-and-eod.md).
+
 ## Roadmap
 
 - [x] **Phase 1–3:** Transfer model, Laravel Go refactor, PostgreSQL multi-process runtime, durable queues, recovery, and operator trace UI.
 - [x] **Repo & CI Foundation:** MIT license, distroless `Dockerfile`, full `compose.stack.yaml`, GitHub Actions CI.
-- [ ] **Hardening & Phase 4:** Double-entry journal lines (`journal_entries` + `journal_lines`), GL control accounts, dynamic accounts, operator auth, reconciliation & EOD close, k6 load/chaos testing.
+- [x] **Hardening & Phase 4:** Double-entry journal lines (`journal_entries` + `journal_lines`), GL control accounts, dynamic accounts, operator auth, reconciliation & EOD close, k6 load test script.
 - [ ] **Observability:** OpenTelemetry Collector + Tempo (traces), Prometheus (metrics), Loki (logs), Grafana dashboards & alerts.
 - [ ] **Dashboard (`web/`):** Next.js + Tailwind + shadcn/ui operations console & trace timeline.
 - [ ] **Platform / Infra (`infra/`):** Kubernetes (Helm/Kustomize), Terraform, Ansible.

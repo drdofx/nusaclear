@@ -12,14 +12,6 @@ func ValidID(id string) bool {
 	return validIDPattern.MatchString(id)
 }
 
-func ValidSender(sender string) bool {
-	return sender == "rani" || sender == "sari"
-}
-
-func ValidBeneficiary(beneficiary string) bool {
-	return beneficiary == "dimas" || beneficiary == "tono"
-}
-
 func ApplyDefaults(input *models.Instruction) {
 	if input.Sender == "" {
 		input.Sender = "rani"
@@ -29,15 +21,18 @@ func ApplyDefaults(input *models.Instruction) {
 	}
 }
 
-func ValidInstruction(input models.Instruction) bool {
+func ValidInstruction(input models.Instruction, maxAmount int64) bool {
+	if maxAmount <= 0 {
+		maxAmount = DefaultMaxTransferAmount
+	}
 	return ValidID(input.ID) &&
 		input.Amount > 0 &&
-		input.Amount <= MaxTransferAmount &&
-		ValidSender(input.Sender) &&
-		ValidBeneficiary(input.Beneficiary)
+		input.Amount <= maxAmount &&
+		ValidID(input.Sender) &&
+		ValidID(input.Beneficiary)
 }
 
-func ValidSettlement(receipt models.Receipt) bool {
+func ValidSettlement(receipt models.Receipt, maxAmount int64) bool {
 	return receipt.Rejection == "" &&
 		receipt.Reference == "rail-"+receipt.ID &&
 		ValidInstruction(models.Instruction{
@@ -45,7 +40,7 @@ func ValidSettlement(receipt models.Receipt) bool {
 			Amount:      receipt.Amount,
 			Sender:      receipt.Sender,
 			Beneficiary: receipt.Beneficiary,
-		})
+		}, maxAmount)
 }
 
 func ReceiptMatches(receipt models.Receipt, input models.Instruction) bool {

@@ -8,15 +8,36 @@ import (
 	"go.laravel.com/db"
 )
 
-type BimaEngine struct{}
+type BimaEngine struct {
+	peers     *PeerClient
+	maxAmount int64
+}
 
-func NewBimaEngine() *BimaEngine {
-	return &BimaEngine{}
+func NewBimaEngine(peers *PeerClient, maxAmount ...int64) *BimaEngine {
+	limit := DefaultMaxTransferAmount
+	if len(maxAmount) > 0 && maxAmount[0] > 0 {
+		limit = maxAmount[0]
+	}
+	return &BimaEngine{peers: peers, maxAmount: limit}
+}
+
+func (e *BimaEngine) MaxAmount() int64 { return e.maxAmount }
+
+func (e *BimaEngine) Accounts(ctx context.Context) ([]models.AccountSummary, error) {
+	return listAccounts(ctx, false)
+}
+
+func (e *BimaEngine) Reconcile(ctx context.Context) (models.EODReport, error) {
+	report, err := e.peers.SettlementReport(ctx)
+	if err != nil {
+		return models.EODReport{}, err
+	}
+	return ReconcileEOD(ctx, "bima", "Bima", false, report)
 }
 
 // Credit posts an inbound settlement once per transfer ID / rail reference.
 func (e *BimaEngine) Credit(ctx context.Context, settled models.Receipt) error {
-	if !ValidSettlement(settled) {
+	if !ValidSettlement(settled, e.maxAmount) {
 		return ErrInvalidInput
 	}
 	return db.Transaction(ctx, func(txCtx context.Context) error {
@@ -39,6 +60,20 @@ func (e *BimaEngine) Credit(ctx context.Context, settled models.Receipt) error {
 		}
 
 		if _, err := db.Table("accounts").WhereEq("id", settled.Beneficiary).Increment(txCtx, "balance", settled.Amount); err != nil {
+			return err
+		}
+		if err := postBalancedEntry(
+			txCtx,
+			"bima-"+settled.ID,
+			strPtr(settled.ID),
+			strPtr(settled.Reference),
+			models.EntryTypeTransfer,
+			fmt.Sprintf("Inbound transfer %s from %s", settled.ID, settled.Sender),
+			[]journalLineSpec{
+				{GLAccount: models.GLSettlementAsset, Side: models.SideDebit, Amount: settled.Amount},
+				{GLAccount: models.GLCustomerDepositLiability, CustomerAccount: strPtr(settled.Beneficiary), Side: models.SideCredit, Amount: settled.Amount},
+			},
+		); err != nil {
 			return err
 		}
 		return db.Table("journals").Insert(txCtx, db.Values{

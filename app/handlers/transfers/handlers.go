@@ -31,16 +31,16 @@ func (input *transferInput) Rules() validation.Rules {
 			}
 			return nil
 		})),
-		rule.Field(&input.AmountRP, rule.Bail, rule.Required, rule.Min[int64](1), rule.Max[int64](banking.MaxTransferAmount)),
+		rule.Field(&input.AmountRP, rule.Bail, rule.Required, rule.Min[int64](1)),
 		rule.Field(&input.Sender, rule.Func(func(_ context.Context, field validation.Field) error {
-			if field.String() != "" && !banking.ValidSender(field.String()) {
-				return field.Fail("sender must be rani or sari")
+			if field.String() != "" && !banking.ValidID(field.String()) {
+				return field.Fail("sender must be 1-64 alphanumeric, underscore, or hyphen characters")
 			}
 			return nil
 		})),
 		rule.Field(&input.Beneficiary, rule.Func(func(_ context.Context, field validation.Field) error {
-			if field.String() != "" && !banking.ValidBeneficiary(field.String()) {
-				return field.Fail("beneficiary must be dimas or tono")
+			if field.String() != "" && !banking.ValidID(field.String()) {
+				return field.Fail("beneficiary must be 1-64 alphanumeric, underscore, or hyphen characters")
 			}
 			return nil
 		})),
