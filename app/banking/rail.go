@@ -7,6 +7,7 @@ import (
 	"banking-architecture/models"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/tracing"
 )
 
 type RailEngine struct {
@@ -27,6 +28,8 @@ func (e *RailEngine) MaxAmount() int64 { return e.maxAmount }
 // Settle atomically checks/records settlement or liquidity rejection for a
 // transfer ID. It returns created=true only when a new settlement is committed.
 func (e *RailEngine) Settle(ctx context.Context, input models.Instruction) (models.Receipt, bool, error) {
+	ctx, span := tracing.Start(ctx, "banking.settle", "transfer.id", input.ID, "amount_rp", input.Amount)
+	defer span.End()
 	ApplyDefaults(&input)
 	if !ValidInstruction(input, e.maxAmount) {
 		return models.Receipt{}, false, ErrInvalidInput

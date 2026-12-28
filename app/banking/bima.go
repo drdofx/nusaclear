@@ -6,6 +6,7 @@ import (
 
 	"banking-architecture/models"
 	"go.laravel.com/db"
+	"go.laravel.com/tracing"
 )
 
 type BimaEngine struct {
@@ -37,6 +38,8 @@ func (e *BimaEngine) Reconcile(ctx context.Context) (models.EODReport, error) {
 
 // Credit posts an inbound settlement once per transfer ID / rail reference.
 func (e *BimaEngine) Credit(ctx context.Context, settled models.Receipt) error {
+	ctx, span := tracing.Start(ctx, "banking.credit", "transfer.id", settled.ID, "amount_rp", settled.Amount)
+	defer span.End()
 	if !ValidSettlement(settled, e.maxAmount) {
 		return ErrInvalidInput
 	}

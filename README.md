@@ -4,7 +4,7 @@
 
 An interbank transfer and core banking simulator built with **Go**, **Laravel Go** (`go.laravel.com`), and **PostgreSQL 17**. It models two independent banks (**Ada Bank**, **Bima Bank**) and a gross-settlement **rail** communicating over HTTP with isolated databases, durable database-backed queues, idempotency, and crash-safe recovery.
 
-[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md) · [Phase 4 reconciliation & EOD](docs/04-reconciliation-and-eod.md)
+[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md) · [Phase 4 reconciliation & EOD](docs/04-reconciliation-and-eod.md) · [Observability](docs/05-observability.md)
 
 ## Quick start — standalone SQLite demo
 
@@ -116,7 +116,7 @@ python3 scripts/verify_phase3.py
 - [x] **Phase 1–3:** Transfer model, Laravel Go refactor, PostgreSQL multi-process runtime, durable queues, recovery, and operator trace UI.
 - [x] **Repo & CI Foundation:** MIT license, distroless `Dockerfile`, full `compose.stack.yaml`, GitHub Actions CI.
 - [x] **Hardening & Phase 4:** Double-entry journal lines (`journal_entries` + `journal_lines`), GL control accounts, dynamic accounts, operator auth, reconciliation & EOD close, k6 load test script.
-- [ ] **Observability:** OpenTelemetry Collector + Tempo (traces), Prometheus (metrics), Loki (logs), Grafana dashboards & alerts.
+- [x] **Observability:** `/metrics` Prometheus exposition + OTel domain spans, OTel Collector + Tempo + Prometheus (+ alerts) + Loki + auto-provisioned Grafana dashboard via `compose.observability.yaml`.
 - [ ] **Dashboard (`web/`):** Next.js + Tailwind + shadcn/ui operations console & trace timeline.
 - [ ] **Platform / Infra (`infra/`):** Kubernetes (Helm/Kustomize), Terraform, Ansible.
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/tracing"
 )
 
 const RecoverCooldown = 1 * time.Minute
@@ -44,6 +45,8 @@ func (e *AdaEngine) Reconcile(ctx context.Context) (models.EODReport, error) {
 // Reserve atomically claims the transfer ID, verifies available balance on the
 // sender's account (no global cross-account lock), and creates the hold.
 func (e *AdaEngine) Reserve(ctx context.Context, input models.Instruction) (models.Transfer, bool, error) {
+	ctx, span := tracing.Start(ctx, "banking.reserve", "transfer.id", input.ID, "amount_rp", input.Amount)
+	defer span.End()
 	ApplyDefaults(&input)
 	if !ValidInstruction(input, e.maxAmount) {
 		return models.Transfer{}, false, ErrInvalidInput

@@ -3,6 +3,7 @@ package routes
 import (
 	"banking-architecture/handlers/accounts"
 	"banking-architecture/handlers/credits"
+	"banking-architecture/handlers/metrics"
 	"banking-architecture/handlers/reconciliation"
 	"banking-architecture/handlers/settlements"
 	"banking-architecture/handlers/transfers"
@@ -14,7 +15,8 @@ import (
 
 func API(role string) func(*routing.Router, *config.Config) {
 	return func(route *routing.Router, _ *config.Config) {
-		route = route.Limits(web.Limits{Body: 4096})
+		route = route.Limits(web.Limits{Body: 4096}).Middleware(web.MiddlewareFunc(middleware.RecordMetrics))
+		route.Get("/metrics", metrics.Show)
 		switch role {
 		case "ada":
 			route.Post("/transfers", transfers.Store)

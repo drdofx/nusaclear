@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"banking-architecture/banking"
+	"banking-architecture/metrics"
 	"go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/httpclient"
@@ -19,6 +20,7 @@ type Services struct {
 	Token         string
 	OperatorToken string
 	MaxAmount     int64
+	Metrics       *metrics.Registry
 	Peers         *banking.PeerClient
 	Ada           *banking.AdaEngine
 	Rail          *banking.RailEngine
@@ -46,6 +48,7 @@ func New(env *config.Env, _ *laravel.App) Services {
 		Token:         token,
 		OperatorToken: operatorToken,
 		MaxAmount:     maxAmount,
+		Metrics:       metrics.New(role),
 		Peers:         peers,
 		Ada:           banking.NewAdaEngine(peers, maxAmount),
 		Rail:          banking.NewRailEngine(peers, maxAmount),
