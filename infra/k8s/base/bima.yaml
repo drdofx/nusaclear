@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bima-api
+  namespace: nusaclear
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bima-api
+  template:
+    metadata:
+      labels:
+        app: bima-api
+        nusaclear.io/role: bima
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      initContainers:
+        - name: setup
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["banking:setup"]
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: bima
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: OPERATOR_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: OPERATOR_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: BIMA_DATABASE_URL } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: api
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["serve", "--host", "0.0.0.0", "--port", "8163"]
+          ports:
+            - containerPort: 8163
+              name: http
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: bima
+            - name: OTEL_SERVICE_NAME
+              value: nusaclear-bima
+            - name: APP_URL
+              value: "http://bima-api:8163"
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: OPERATOR_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: OPERATOR_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: BIMA_DATABASE_URL } }
+          readinessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bima-api
+  namespace: nusaclear
+spec:
+  selector:
+    app: bima-api
+  ports:
+    - name: http
+      port: 8163
+      targetPort: 8163

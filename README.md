@@ -4,7 +4,7 @@
 
 An interbank transfer and core banking simulator built with **Go**, **Laravel Go** (`go.laravel.com`), and **PostgreSQL 17**. It models two independent banks (**Ada Bank**, **Bima Bank**) and a gross-settlement **rail** communicating over HTTP with isolated databases, durable database-backed queues, idempotency, and crash-safe recovery.
 
-[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md) · [Phase 4 reconciliation & EOD](docs/04-reconciliation-and-eod.md) · [Observability](docs/05-observability.md)
+[Grand plan](docs/GRAND-PLAN.md) · [Transfer worksheet](docs/01-transfer-basics.md) · [State model](docs/02-transfer-state-model.md) · [Phase 3 simulator](docs/03-interbank-simulator.md) · [Phase 4 reconciliation & EOD](docs/04-reconciliation-and-eod.md) · [Observability](docs/05-observability.md) · [Platform & infra](docs/06-platform-and-infra.md)
 
 ## Quick start — standalone SQLite demo
 
@@ -134,7 +134,7 @@ npm install && npm run dev
 - [x] **Hardening & Phase 4:** Double-entry journal lines (`journal_entries` + `journal_lines`), GL control accounts, dynamic accounts, operator auth, reconciliation & EOD close, k6 load test script.
 - [x] **Observability:** `/metrics` Prometheus exposition + OTel domain spans, OTel Collector + Tempo + Prometheus (+ alerts) + Loki + auto-provisioned Grafana dashboard via `compose.observability.yaml`.
 - [x] **Dashboard (`web/`):** Next.js App Router + TypeScript + Tailwind + TanStack Query operations console, server-side BFF proxy, trace timeline, and reconciliation workbench.
-- [ ] **Platform / Infra (`infra/`):** Kubernetes (Helm/Kustomize), Terraform, Ansible.
+- [x] **Platform / Infra (`infra/`):** Kubernetes (Kustomize base + local/production overlays, `banking:setup` initContainers, EOD CronJobs, NetworkPolicies, PDBs), Terraform module, and Ansible host hardening playbook. See [Platform & infra docs](docs/06-platform-and-infra.md).
 
 ## License
 

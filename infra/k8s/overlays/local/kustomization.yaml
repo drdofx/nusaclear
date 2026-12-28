@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: ghcr.io/drdofx/nusaclear
+    newName: localhost/nusaclear
+    newTag: local
+  - name: ghcr.io/drdofx/nusaclear-web
+    newName: localhost/nusaclear-web
+    newTag: local
+
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

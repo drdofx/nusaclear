@@ -1,0 +1,69 @@
+- name: Install baseline security and operations packages
+  ansible.builtin.apt:
+    update_cache: true
+    name:
+      - ca-certificates
+      - curl
+      - fail2ban
+      - ufw
+      - unattended-upgrades
+    state: present
+
+- name: Ensure non-root deploy user exists
+  ansible.builtin.user:
+    name: nusaclear
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Harden SSH daemon settings
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    validate: /usr/sbin/sshd -t -f %s
+  loop:
+    - { regexp: "^#?PermitRootLogin", line: "PermitRootLogin no" }
+    - { regexp: "^#?PasswordAuthentication", line: "PasswordAuthentication no" }
+    - { regexp: "^#?X11Forwarding", line: "X11Forwarding no" }
+  notify: Restart sshd
+
+- name: Configure UFW default-deny policy
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    policy: "{{ item.policy }}"
+  loop:
+    - { direction: incoming, policy: deny }
+    - { direction: outgoing, policy: allow }
+
+- name: Allow SSH and HTTPS only (keep Postgres, Rail, and Bima private)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"
+    - "80"
+    - "443"
+
+- name: Enable UFW firewall
+  community.general.ufw:
+    state: enabled
+
+- name: Apply sysctl network hardening
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    reload: true
+  loop:
+    - { name: net.ipv4.conf.all.rp_filter, value: "1" }
+    - { name: net.ipv4.tcp_syncookies, value: "1" }
+    - { name: net.ipv4.conf.all.accept_redirects, value: "0" }
+    - { name: vm.swappiness, value: "10" }
+
+- name: Enable automatic security updates
+  ansible.builtin.service:
+    name: unattended-upgrades
+    state: started
+    enabled: true

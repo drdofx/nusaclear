@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (gitignored) and customize for your cluster.
+kubeconfig_path        = "~/.kube/config"
+kubeconfig_context     = "kind-nusaclear"
+namespace              = "nusaclear"
+environment            = "staging"
+max_transfer_amount_rp = 10000000
+otel_endpoint          = "http://otel-collector:4318"

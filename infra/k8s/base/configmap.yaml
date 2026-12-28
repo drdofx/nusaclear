@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nusaclear-config
+  namespace: nusaclear
+data:
+  APP_ENV: "production"
+  APP_HOST: "0.0.0.0"
+  RAIL_URL: "http://rail-api:8162"
+  BIMA_URL: "http://bima-api:8163"
+  MAX_TRANSFER_AMOUNT_RP: "10000000"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"

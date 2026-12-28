@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ada-api-pdb
+  namespace: nusaclear
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ada-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rail-api-pdb
+  namespace: nusaclear
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: rail-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bima-api-pdb
+  namespace: nusaclear
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: bima-api

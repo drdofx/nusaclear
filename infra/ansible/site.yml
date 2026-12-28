@@ -1,0 +1,5 @@
+- name: Bootstrap and harden NusaClear host nodes
+  hosts: nusaclear_nodes
+  become: true
+  roles:
+    - hardening

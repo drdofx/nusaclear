@@ -1,0 +1,177 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rail-api
+  namespace: nusaclear
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rail-api
+  template:
+    metadata:
+      labels:
+        app: rail-api
+        nusaclear.io/role: rail
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      initContainers:
+        - name: setup
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["banking:setup"]
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: rail
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_DATABASE_URL } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: api
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["serve", "--host", "0.0.0.0", "--port", "8162"]
+          ports:
+            - containerPort: 8162
+              name: http
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: rail
+            - name: OTEL_SERVICE_NAME
+              value: nusaclear-rail
+            - name: APP_URL
+              value: "http://rail-api:8162"
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_DATABASE_URL } }
+          readinessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rail-worker
+  namespace: nusaclear
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rail-worker
+  template:
+    metadata:
+      labels:
+        app: rail-worker
+        nusaclear.io/role: rail
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: worker
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["queue:work", "--concurrency", "4", "--sleep", "1"]
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: rail
+            - name: OTEL_SERVICE_NAME
+              value: nusaclear-rail-worker
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_DATABASE_URL } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rail-scheduler
+  namespace: nusaclear
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rail-scheduler
+  template:
+    metadata:
+      labels:
+        app: rail-scheduler
+        nusaclear.io/role: rail
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: scheduler
+          image: ghcr.io/drdofx/nusaclear:latest
+          args: ["schedule:work"]
+          envFrom:
+            - configMapRef:
+                name: nusaclear-config
+          env:
+            - name: BANKING_ROLE
+              value: rail
+            - name: APP_KEY
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: APP_KEY } }
+            - name: RAIL_TOKEN
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_TOKEN } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nusaclear-secrets, key: RAIL_DATABASE_URL } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rail-api
+  namespace: nusaclear
+spec:
+  selector:
+    app: rail-api
+  ports:
+    - name: http
+      port: 8162
+      targetPort: 8162
